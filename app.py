@@ -1,15 +1,16 @@
 
 import flet as ft
-
+import database as db
 
 def main(page: ft.Page):
+    db.initialize_database()  
     page.title = "D'EVAN_LEGANCY | Catálogo"
     page.theme_mode = ft.ThemeMode.LIGHT
     page.bgcolor = "#F7F2EC"
     page.padding = 25
     page.scroll = ft.ScrollMode.AUTO
 
-    products = []
+    
 
     name_field = ft.TextField(
         label="Nombre del producto",
@@ -23,6 +24,15 @@ def main(page: ft.Page):
         width=150,
         keyboard_type=ft.KeyboardType.NUMBER,
     )
+
+
+    stock_field = ft.TextField(
+        label="Cantidad disponible",
+        hint_text="Ej. 10",
+        width=200,
+        keyboard_type=ft.KeyboardType.NUMBER,
+    )
+
 
     description_field = ft.TextField(
         label="Descripción",
@@ -38,6 +48,8 @@ def main(page: ft.Page):
     def refresh_products():
         product_list.controls.clear()
 
+        products = db.get_products()
+        
         if not products:
             product_list.controls.append(
                 ft.Text(
@@ -76,37 +88,48 @@ def main(page: ft.Page):
 
         page.update()
 
+    
     def add_product(e):
         name = name_field.value.strip()
         description = description_field.value.strip()
         price_text = price_field.value.strip()
+        stock_text = stock_field.value.strip()
 
-        if not name or not price_text:
-            message.value = "Completa el nombre y el precio."
+        if not name or not price_text or not stock_text:
+            message.value = "Completa nombre, precio e inventario."
             page.update()
             return
 
         try:
             price = float(price_text.replace(",", "."))
-            if price <= 0:
+            stock = int(stock_text)
+
+
+            if price <= 0 or stock < 0:
                 raise ValueError
+
+            db.add_product(
+                name,
+                description or "Producto floral",
+                price,
+                stock
+            )
+
+            name_field.value = ""
+            price_field.value = ""
+            description_field.value = ""
+
+            message.value = "¡Producto guardado correctamente!"
+
+            refresh_products()
+
         except ValueError:
             message.value = "Introduce un precio válido mayor que cero."
             page.update()
-            return
 
-        products.append({
-            "name": name,
-            "description": description or "Producto floral",
-            "price": price,
-        })
-
-        name_field.value = ""
-        price_field.value = ""
-        description_field.value = ""
-        message.value = "¡Producto agregado correctamente!"
-
-        refresh_products()
+        except Exception as error:
+            message.value = f"Error al guardar: {error}"
+            page.update()
 
     page.add(
         ft.Column(
@@ -131,6 +154,7 @@ def main(page: ft.Page):
                 ),
                 name_field,
                 price_field,
+                stock_field,
                 description_field,
                 ft.FilledButton(
                     "Agregar producto",
