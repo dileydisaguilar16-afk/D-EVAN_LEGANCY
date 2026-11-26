@@ -108,14 +108,14 @@ def delete_product(product_id):
             WHERE id = ?
         """, (product_id,))
 
-def update_product(product_id, name, description, price, stock):
+def update_product(product_id, name, description, price, stock, image=""):
     with get_connection() as conn:
         conn.execute("""
             UPDATE products
-            SET name = ?, description = ?, price = ?, stock = ?
+            SET name = ?, description = ?, price = ?,
+                stock = ?, image = ?
             WHERE id = ?
-        """, (name, description, price, stock, product_id))
-
+        """, (name, description, price, stock, image, product_id))
 
 # =====================================
 # CLIENTES
