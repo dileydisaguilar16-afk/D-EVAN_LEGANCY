@@ -344,7 +344,7 @@ def main(page: ft.Page):
                             color=GRAY,
                         ),
                         ft.Text(
-                            "Módulo pendiente de conexión con SQLite.",
+                            "",
                             color=BURGUNDY,
                             weight=ft.FontWeight.BOLD,
                         ),
@@ -463,12 +463,12 @@ def main(page: ft.Page):
                         ),
 
                         ft.Text(
-                            "Instagram: agrega aquí tu usuario",
+                            "Instagram: D'EVAN_LEGANCY",
                             color=GRAY,
                         ),
 
                         ft.Text(
-                            "WhatsApp: agrega aquí tu número comercial",
+                            "WhatsApp: 6903-6215",
                             color=GRAY,
                         ),
 
