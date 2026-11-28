@@ -4,16 +4,20 @@ import database as db
 
 
 # ==========================================
-# CONFIGURACION GENERAL
+# IDENTIDAD VISUAL D'EVAN_LEGANCY
 # ==========================================
-
-BURGUNDY = "#762C3B"
-CREAM = "#F7F2EC"
-GOLD = "#C6A66B"
-DARK = "#54202B"
-GRAY = "#817579"
+    
+BURGUNDY = "#702C40"
+CREAM = "#FBF6F2"
+GOLD = "#C5A16B"
+DARK = "#40232D"
+GRAY = "#81717A"
 WHITE = "#FFFFFF"
 
+ROSE = "#C98798"
+DUSTY_PINK = "#E8C9CE"
+LIGHT_PINK = "#F5E5E7"
+SOFT_BG = "#F8EFF0"
 
 def main(page: ft.Page):
 
@@ -507,65 +511,116 @@ def main(page: ft.Page):
 
         page.update()
 
+
     # ======================================
-    # ENCABEZADO
+    # ENCABEZADO E IDENTIDAD VISUAL
     # ======================================
 
-    header = ft.Column(
-        controls=[
-            ft.Text(
-                "D'EVAN_LEGANCY",
-                size=30,
-                weight=ft.FontWeight.BOLD,
-                color=BURGUNDY,
-            ),
-
-            ft.Text(
-                "Flores que cuentan historias",
-                size=16,
-                color=GRAY,
-            ),
-
-            ft.Divider(color=GOLD),
-        ],
-        spacing=5,
+    header = ft.Container(
+        bgcolor=WHITE,
+        padding=20,
+        border_radius=18,
+        content=ft.Row(
+            controls=[
+                ft.Container(
+                    bgcolor=BURGUNDY,
+                    padding=12,
+                    border_radius=12,
+                    content=ft.Icon(
+                        ft.Icons.LOCAL_FLORIST,
+                        color=WHITE,
+                        size=30,
+                    ),
+                ),
+                ft.Column(
+                    controls=[
+                        ft.Text(
+                            "D'EVAN_LEGANCY",
+                            size=28,
+                            weight=ft.FontWeight.BOLD,
+                            color=BURGUNDY,
+                        ),
+                        ft.Text(
+                            "Flores que cuentan historias",
+                            size=14,
+                            color=GRAY,
+                        ),
+                        ft.Text(
+                            "DETALLES QUE FLORECEN PARA SIEMPRE",
+                            size=10,
+                            color=GOLD,
+                            weight=ft.FontWeight.BOLD,
+                        ),
+                    ],
+                    spacing=3,
+                    expand=True,
+                ),
+            ],
+            spacing=15,
+        ),
     )
 
     # ======================================
     # MENU DE NAVEGACION
     # ======================================
 
-    navigation = ft.Row(
-        controls=[
-            ft.FilledButton(
-                "Inicio",
-                bgcolor=BURGUNDY,
-                color=WHITE,
-                on_click=lambda e: show_page("Inicio"),
-            ),
+    navigation = ft.Container(
+        bgcolor=WHITE,
+        padding=12,
+        border_radius=15,
+        content=ft.Row(
+            controls=[
+                ft.FilledButton(
+                    "Inicio",
+                    icon=ft.Icons.HOME,
+                    bgcolor=BURGUNDY,
+                    color=WHITE,
+                    on_click=lambda e: show_page("Inicio"),
+                ),
 
-            ft.OutlinedButton(
-                "Catálogo",
-                on_click=lambda e: show_page("Catálogo"),
-            ),
+                ft.OutlinedButton(
+                    "Catálogo",
+                    icon=ft.Icons.LOCAL_FLORIST,
+                    style=ft.ButtonStyle(
+                        color=BURGUNDY,
+                        side=ft.BorderSide(1, ROSE),
+                    ),
+                    on_click=lambda e: show_page("Catálogo"),
+                ),
 
-            ft.OutlinedButton(
-                "Agenda",
-                on_click=lambda e: show_page("Agenda"),
-            ),
+                ft.OutlinedButton(
+                    "Agenda",
+                    icon=ft.Icons.CALENDAR_MONTH,
+                    style=ft.ButtonStyle(
+                        color=BURGUNDY,
+                        side=ft.BorderSide(1, ROSE),
+                    ),
+                    on_click=lambda e: show_page("Agenda"),
+                ),
 
-            ft.OutlinedButton(
-                "Sobre nosotros",
-                on_click=lambda e: show_page("Sobre nosotros"),
-            ),
+                ft.OutlinedButton(
+                    "Sobre nosotros",
+                    icon=ft.Icons.FAVORITE_BORDER,
+                    style=ft.ButtonStyle(
+                        color=BURGUNDY,
+                        side=ft.BorderSide(1, ROSE),
+                    ),
+                    on_click=lambda e: show_page("Sobre nosotros"),
+                ),
 
-            ft.OutlinedButton(
-                "Contactos",
-                on_click=lambda e: show_page("Contactos"),
-            ),
-        ],
-        spacing=8,
-        wrap=True,
+                ft.OutlinedButton(
+                    "Contactos",
+                    icon=ft.Icons.CONTACT_MAIL,
+                    style=ft.ButtonStyle(
+                        color=BURGUNDY,
+                        side=ft.BorderSide(1, ROSE),
+                    ),
+                    on_click=lambda e: show_page("Contactos"),
+                ),
+            ],
+            spacing=8,
+            wrap=True,
+        ),
     )
 
     # ======================================
@@ -583,3 +638,4 @@ def main(page: ft.Page):
 
 
 ft.run(main)
+
