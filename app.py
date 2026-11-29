@@ -1,12 +1,13 @@
 
 import flet as ft
 import database as db
+import formulario_pedidos
 
 
 # ==========================================
 # IDENTIDAD VISUAL D'EVAN_LEGANCY
 # ==========================================
-    
+
 BURGUNDY = "#702C40"
 CREAM = "#FBF6F2"
 GOLD = "#C5A16B"
@@ -15,9 +16,9 @@ GRAY = "#81717A"
 WHITE = "#FFFFFF"
 
 ROSE = "#C98798"
-DUSTY_PINK = "#E8C9CE"
 LIGHT_PINK = "#F5E5E7"
 SOFT_BG = "#F8EFF0"
+
 
 def main(page: ft.Page):
 
@@ -26,55 +27,180 @@ def main(page: ft.Page):
     page.title = "D'EVAN_LEGANCY"
     page.theme_mode = ft.ThemeMode.LIGHT
     page.bgcolor = CREAM
-    page.padding = 20
+    page.padding = 25
     page.scroll = ft.ScrollMode.AUTO
 
-    # ======================================
-    # CONTENEDOR PRINCIPAL
-    # ======================================
+    content_area = ft.Column(spacing=22)
 
-    content_area = ft.Column(
-        spacing=20,
-        expand=True
-    )
+    selected_product_id = None
 
     # ======================================
-    # CAMPOS DEL CATALOGO
+    # CAMPOS DEL CATÁLOGO
     # ======================================
 
     name_field = ft.TextField(
         label="Nombre del producto",
-        hint_text="Ej. Ramo de rosas eternas",
-        expand=True,
+        expand=True
     )
 
     price_field = ft.TextField(
         label="Precio ($)",
-        hint_text="Ej. 15.00",
-        width=150,
-        keyboard_type=ft.KeyboardType.NUMBER,
+        width=180,
+        keyboard_type=ft.KeyboardType.NUMBER
     )
 
     stock_field = ft.TextField(
         label="Cantidad disponible",
-        hint_text="Ej. 10",
         width=200,
-        keyboard_type=ft.KeyboardType.NUMBER,
+        keyboard_type=ft.KeyboardType.NUMBER
     )
 
     description_field = ft.TextField(
         label="Descripción",
-        hint_text="Describe tu creación floral",
         multiline=True,
         min_lines=2,
-        max_lines=3,
+        max_lines=3
+    )
+
+    image_field = ft.TextField(
+        label="Fotografía",
+        hint_text="imagenes/rosas.jpg"
     )
 
     message = ft.Text(color=BURGUNDY)
-    product_list = ft.Column(spacing=12)
+    product_list = ft.Row(
+    spacing=18,
+    run_spacing=18,
+    wrap=True,
+    alignment=ft.MainAxisAlignment.START,
+)
+    # ======================================
+    # LIMPIAR FORMULARIO
+    # ======================================
+
+    def clear_form():
+
+        nonlocal selected_product_id
+
+        selected_product_id = None
+
+        name_field.value = ""
+        price_field.value = ""
+        stock_field.value = ""
+        description_field.value = ""
+        image_field.value = ""
 
     # ======================================
-    # ACTUALIZAR CATALOGO
+    # AGREGAR O EDITAR PRODUCTO
+    # ======================================
+
+    def save_product(e):
+
+        nonlocal selected_product_id
+
+        try:
+
+            name = (name_field.value or "").strip()
+            description = (description_field.value or "").strip()
+            price_text = (price_field.value or "").strip()
+            stock_text = (stock_field.value or "").strip()
+            image = (image_field.value or "").strip()
+
+            if not name or not price_text or not stock_text:
+
+                message.value = "Completa los campos obligatorios."
+                page.update()
+                return
+
+            price = float(price_text.replace(",", "."))
+            stock = int(stock_text)
+
+            if price <= 0 or stock < 0:
+                raise ValueError
+
+            if selected_product_id is None:
+
+                db.add_product(
+                    name,
+                    description,
+                    price,
+                    stock,
+                    image
+                )
+
+                message.value = "¡Producto agregado correctamente!"
+
+            else:
+
+                db.update_product(
+                    selected_product_id,
+                    name,
+                    description,
+                    price,
+                    stock,
+                    image
+                )
+
+                message.value = "¡Producto actualizado correctamente!"
+
+            clear_form()
+            refresh_products()
+            page.update()
+
+        except ValueError:
+
+            message.value = "Revisa el precio y la cantidad."
+
+        except Exception as error:
+
+            message.value = f"Error: {error}"
+
+        page.update()
+
+    # ======================================
+    # PREPARAR EDICIÓN
+    # ======================================
+
+    def edit_product(product):
+
+        nonlocal selected_product_id
+
+        selected_product_id = product["id"]
+
+        name_field.value = product["name"]
+        price_field.value = str(product["price"])
+        stock_field.value = str(product["stock"])
+        description_field.value = product["description"] or ""
+        image_field.value = product["image"] or ""
+
+        message.value = "Editando producto. Modifica los datos y guarda."
+
+        page.update()
+
+    # ======================================
+    # ELIMINAR PRODUCTO
+    # ======================================
+
+    def delete_product(product_id):
+
+        try:
+
+            db.delete_product(product_id)
+
+            message.value = "Producto eliminado del catálogo."
+
+            clear_form()
+            refresh_products()
+
+        except Exception as error:
+
+            message.value = f"No se pudo eliminar: {error}"
+
+        page.update()
+
+    
+    # ======================================
+    # ACTUALIZAR CATÁLOGO
     # ======================================
 
     def refresh_products():
@@ -86,124 +212,281 @@ def main(page: ft.Page):
         if not products:
             product_list.controls.append(
                 ft.Text(
-                    "Todavía no hay productos registrados.",
-                    color=GRAY,
+                    "Todavía no tienes productos registrados.",
+                    color=GRAY
                 )
             )
 
         for product in products:
 
+            controls = []
+
+            image_path = product["image"]
+
+            if image_path:
+                controls.append(
+                    ft.Image(
+                        src=image_path,
+                        width=240,
+                        height=180,
+                        fit="cover",
+                        border_radius=12
+                    )
+                )
+
+            controls.extend([
+                ft.Text(
+                    product["name"],
+                    size=19,
+                    weight=ft.FontWeight.BOLD,
+                    color=BURGUNDY
+                ),
+
+                ft.Text(
+                    product["description"] or "",
+                    color=GRAY
+                ),
+
+                ft.Text(
+                    f'${product["price"]:.2f}',
+                    size=19,
+                    weight=ft.FontWeight.BOLD,
+                    color=GOLD
+                ),
+
+                ft.Text(
+                    f'Inventario: {product["stock"]}',
+                    color=GRAY
+                ),
+
+                ft.Row(
+                    controls=[
+                        ft.OutlinedButton(
+                            "Editar",
+                            icon=ft.Icons.EDIT,
+                            on_click=lambda e, p=product: edit_product(p)
+                        ),
+
+                        ft.OutlinedButton(
+                            "Eliminar",
+                            icon=ft.Icons.DELETE_OUTLINE,
+                            style=ft.ButtonStyle(
+                                color="#B33A45"
+                            ),
+                            on_click=lambda e, pid=product["id"]: confirm_delete(pid)
+                        )
+                    ],
+                    wrap=True
+                )
+            ])
+
+            # TARJETA INDIVIDUAL DEL PRODUCTO
+
             product_list.controls.append(
                 ft.Container(
                     bgcolor=WHITE,
-                    padding=15,
-                    border_radius=12,
+                    width=280,
+                    padding=18,
+                    border_radius=15,
                     content=ft.Column(
-                        controls=[
-                            ft.Text(
-                                product["name"],
-                                size=18,
-                                weight=ft.FontWeight.BOLD,
-                                color=BURGUNDY,
-                            ),
-                            ft.Text(product["description"]),
-                            ft.Text(
-                                f'${product["price"]:.2f}',
-                                size=17,
-                                weight=ft.FontWeight.BOLD,
-                                color=GOLD,
-                            ),
-                            ft.Text("Disponible"),
-                        ],
-                        spacing=6,
-                    ),
+                        controls=controls,
+                        spacing=10
+                    )
                 )
             )
 
-        page.update()
-
     # ======================================
-    # AGREGAR PRODUCTOS
+    # CONFIRMAR ELIMINACIÓN
     # ======================================
 
-    def add_product(e):
+    def confirm_delete(product_id):
 
-        name = name_field.value.strip()
-        description = description_field.value.strip()
-        price_text = price_field.value.strip()
-        stock_text = stock_field.value.strip()
+        def remove(e):
+            page.pop_dialog()
+            delete_product(product_id)
 
-        if not name or not price_text or not stock_text:
-            message.value = "Completa nombre, precio e inventario."
-            page.update()
-            return
+        dialog = ft.AlertDialog(
+            modal=True,
+            title=ft.Text("Eliminar producto"),
+            content=ft.Text(
+                "¿Estás segura de que deseas quitar este producto del catálogo?"
+            ),
+            actions=[
+                ft.TextButton(
+                    "Cancelar",
+                    on_click=lambda e: page.pop_dialog()
+                ),
+                ft.TextButton(
+                    "Eliminar",
+                    on_click=remove
+                )
+            ]
+        )
 
-        try:
+        page.show_dialog(dialog)
 
-            price = float(price_text.replace(",", "."))
-            stock = int(stock_text)
+    # ======================================
+    # TARJETA DE ESTADÍSTICAS
+    # ======================================
 
-            if price <= 0 or stock < 0:
-                raise ValueError
+    def statistic_card(title, value, icon):
 
-            db.add_product(
-                name,
-                description or "Producto floral",
-                price,
-                stock
+        return ft.Container(
+            bgcolor=WHITE,
+            padding=20,
+            border_radius=15,
+            expand=True,
+            content=ft.Column(
+                controls=[
+                    ft.Icon(
+                        icon,
+                        color=GOLD,
+                        size=28
+                    ),
+                    ft.Text(
+                        title,
+                        color=GRAY,
+                        size=13
+                    ),
+                    ft.Text(
+                        str(value),
+                        color=BURGUNDY,
+                        size=25,
+                        weight=ft.FontWeight.BOLD
+                    )
+                ],
+                spacing=8
             )
+        )
 
-            name_field.value = ""
-            price_field.value = ""
-            stock_field.value = ""
-            description_field.value = ""
-
-            message.value = "¡Producto guardado correctamente!"
-
-            refresh_products()
-
-        except ValueError:
-
-            message.value = "Revisa el precio y la cantidad."
-            page.update()
-
-        except Exception as error:
-
-            message.value = f"Error al guardar: {error}"
-            page.update()
-
+   
     # ======================================
-    # PAGINA DE INICIO
+    # PÁGINA DE INICIO
     # ======================================
 
     def home_page():
 
+        # Obtener estadísticas de la base de datos
+        stats = db.get_statistics()
+
+        def statistic_card(title, value, icon, color):
+
+            return ft.Container(
+                bgcolor=WHITE,
+                padding=20,
+                border_radius=15,
+                border=ft.Border.all(1, "#E8DDE0"),
+                expand=True,
+                content=ft.Column(
+                    controls=[
+                        ft.Icon(
+                            icon,
+                            color=color,
+                            size=30,
+                        ),
+                        ft.Text(
+                            title,
+                            size=13,
+                            color=GRAY,
+                        ),
+                        ft.Text(
+                            str(value),
+                            size=25,
+                            weight=ft.FontWeight.BOLD,
+                            color=BURGUNDY,
+                        ),
+                    ],
+                    spacing=8,
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                ),
+            )
+
         return [
+
             ft.Text(
                 "Bienvenida a D'EVAN_LEGANCY",
-                size=26,
+                size=27,
                 weight=ft.FontWeight.BOLD,
                 color=BURGUNDY,
             ),
 
             ft.Text(
                 "Flores que cuentan historias",
-                size=17,
+                size=16,
                 color=GRAY,
             ),
+
+            # RESUMEN DEL NEGOCIO
+
+            ft.Text(
+                "Resumen de mi negocio",
+                size=22,
+                weight=ft.FontWeight.BOLD,
+                color=BURGUNDY,
+            ),
+
+            ft.ResponsiveRow(
+                controls=[
+                    ft.Container(
+                        content=statistic_card(
+                            "Productos registrados",
+                            stats["products"],
+                            ft.Icons.LOCAL_FLORIST,
+                            BURGUNDY,
+                        ),
+                        col={"xs": 6, "md": 3},
+                    ),
+
+                    ft.Container(
+                        content=statistic_card(
+                            "Pedidos realizados",
+                            stats["orders"],
+                            ft.Icons.SHOPPING_BAG,
+                            GOLD,
+                        ),
+                        col={"xs": 6, "md": 3},
+                    ),
+
+                    ft.Container(
+                        content=statistic_card(
+                            "Ingresos recibidos",
+                            f'${stats["revenue"]:.2f}',
+                            ft.Icons.ATTACH_MONEY,
+                            "#68866B",
+                        ),
+                        col={"xs": 6, "md": 3},
+                    ),
+
+                    ft.Container(
+                        content=statistic_card(
+                            "Pedidos pendientes",
+                            stats["pending"],
+                            ft.Icons.PENDING,
+                            ROSE,
+                        ),
+                        col={"xs": 6, "md": 3},
+                    ),
+                ],
+                columns=12,
+                spacing=12,
+                run_spacing=12,
+            ),
+
+            # PRESENTACIÓN
 
             ft.Container(
                 bgcolor=WHITE,
                 padding=25,
-                border_radius=15,
+                border_radius=18,
                 content=ft.Column(
                     controls=[
                         ft.Text(
                             "Detalles que permanecen para siempre",
-                            size=21,
+                            size=22,
                             weight=ft.FontWeight.BOLD,
                             color=DARK,
                         ),
+
                         ft.Text(
                             "Descubre nuestras creaciones florales "
                             "artesanales, conoce nuestros productos "
@@ -211,8 +494,10 @@ def main(page: ft.Page):
                             color=GRAY,
                             size=15,
                         ),
+
                         ft.FilledButton(
                             "Explorar catálogo",
+                            icon=ft.Icons.LOCAL_FLORIST,
                             bgcolor=BURGUNDY,
                             color=WHITE,
                             on_click=lambda e: show_page("Catálogo"),
@@ -242,8 +527,7 @@ def main(page: ft.Page):
                             color=BURGUNDY,
                         ),
                         ft.Text(
-                            "Arreglos florales hechos para "
-                            "ocasiones especiales.",
+                            "Arreglos florales para ocasiones especiales.",
                             color=GRAY,
                         ),
                     ],
@@ -271,8 +555,9 @@ def main(page: ft.Page):
             ),
         ]
 
+      
     # ======================================
-    # PAGINA DEL CATALOGO
+    # PÁGINA DE CATÁLOGO
     # ======================================
 
     def catalog_page():
@@ -280,117 +565,347 @@ def main(page: ft.Page):
         refresh_products()
 
         return [
-            ft.Text(
-                "Administrar catálogo",
-                size=25,
-                weight=ft.FontWeight.BOLD,
-                color=BURGUNDY,
-            ),
-
-            name_field,
-            price_field,
-            stock_field,
-            description_field,
-
-            ft.FilledButton(
-                "Agregar producto",
-                icon=ft.Icons.ADD,
-                bgcolor=BURGUNDY,
-                color=WHITE,
-                on_click=add_product,
-            ),
-
-            message,
-
-            ft.Divider(color=GOLD),
 
             ft.Text(
-                "Nuestros productos",
-                size=22,
-                weight=ft.FontWeight.BOLD,
+                "Administración del catálogo",
+                size=26,
                 color=BURGUNDY,
+                weight=ft.FontWeight.BOLD
             ),
 
-            product_list,
-        ]
-
-    # ======================================
-    # PAGINA DE AGENDA
-    # ======================================
-
-    def agenda_page():
-
-        return [
             ft.Text(
-                "Agenda de pedidos",
-                size=25,
-                weight=ft.FontWeight.BOLD,
-                color=BURGUNDY,
-            ),
-
-            ft.Container(
-                bgcolor=WHITE,
-                padding=20,
-                border_radius=12,
-                content=ft.Column(
-                    controls=[
-                        ft.Text(
-                            "Organiza tus pedidos",
-                            size=19,
-                            weight=ft.FontWeight.BOLD,
-                            color=DARK,
-                        ),
-                        ft.Text(
-                            "Aquí podrás registrar clientes, "
-                            "fechas de entrega, anticipos, "
-                            "saldos pendientes y estados "
-                            "de cada pedido.",
-                            color=GRAY,
-                        ),
-                        ft.Text(
-                            "",
-                            color=BURGUNDY,
-                            weight=ft.FontWeight.BOLD,
-                        ),
-                    ],
-                    spacing=12,
-                ),
-            ),
-        ]
-
-    # ======================================
-    # PAGINA SOBRE NOSOTROS
-    # ======================================
-
-    def about_page():
-
-        return [
-            ft.Text(
-                "Sobre nosotros",
-                size=25,
-                weight=ft.FontWeight.BOLD,
-                color=BURGUNDY,
+                "Registra, organiza y actualiza tus creaciones.",
+                color=GRAY
             ),
 
             ft.Container(
                 bgcolor=WHITE,
                 padding=22,
-                border_radius=12,
+                border_radius=18,
+                content=ft.Column(
+                    controls=[
+
+                        ft.Text(
+                            "Información del producto",
+                            size=20,
+                            color=BURGUNDY,
+                            weight=ft.FontWeight.BOLD
+                        ),
+
+                        name_field,
+                        price_field,
+                        stock_field,
+                        description_field,
+                        image_field,
+
+                        ft.Text(
+                            "Ejemplo de fotografía: imagenes/rosas.jpg",
+                            size=12,
+                            color=GRAY
+                        ),
+
+                        ft.FilledButton(
+                            "Guardar producto",
+                            icon=ft.Icons.SAVE,
+                            bgcolor=BURGUNDY,
+                            color=WHITE,
+                            on_click=save_product
+                        ),
+
+                        ft.OutlinedButton(
+                            "Cancelar edición / Limpiar",
+                            on_click=lambda e: clear_form()
+                        ),
+
+                        message
+                    ],
+                    spacing=13
+                )
+            ),
+
+            ft.Divider(color=GOLD),
+
+            ft.Text(
+                "Productos registrados",
+                size=23,
+                color=BURGUNDY,
+                weight=ft.FontWeight.BOLD
+            ),
+
+            product_list
+
+        ]
+
+    # ======================================
+    # AGENDA DE PEDIDOS
+    # ======================================
+
+    def agenda_page():
+
+        return [
+
+            ft.Text(
+                "Agenda de pedidos",
+                size=26,
+                color=BURGUNDY,
+                weight=ft.FontWeight.BOLD
+            ),
+
+            ft.Text(
+                "Organiza tus pedidos, registra varios productos "
+                "por cliente y controla tus pagos.",
+                color=GRAY,
+                size=14
+            ),
+
+            ft.Container(
+                bgcolor=WHITE,
+                padding=20,
+                border_radius=15,
                 content=ft.Column(
                     controls=[
                         ft.Text(
-                            "Nuestra historia",
+                            "Gestión de pedidos",
                             size=20,
-                            weight=ft.FontWeight.BOLD,
-                            color=DARK,
+                            color=BURGUNDY,
+                            weight=ft.FontWeight.BOLD
                         ),
+
+                        formulario_pedidos.build_order_form(page)
+                    ],
+                    spacing=15
+                )
+            )
+        ]
+
+
+    # ======================================
+    # DETALLES DE CADA PEDIDO
+    # ======================================
+
+    def show_order_details(order):
+
+        items = db.get_order_items(order["id"])
+
+        product_controls = []
+
+        if not items:
+            product_controls.append(
+                ft.Text("Este pedido no tiene productos registrados.")
+            )
+
+        for item in items:
+            product_controls.append(
+                ft.Container(
+                    bgcolor=LIGHT_PINK,
+                    padding=12,
+                    border_radius=10,
+                    content=ft.Column(
+                        controls=[
+                            ft.Text(
+                                item["product_name"],
+                                weight=ft.FontWeight.BOLD,
+                                color=BURGUNDY
+                            ),
+                            ft.Text(
+                                f'Cantidad: {item["quantity"]}'
+                            ),
+                            ft.Text(
+                                f'Precio unitario: ${item["unit_price"]:.2f}'
+                            ),
+                            ft.Text(
+                                f'Subtotal: ${item["subtotal"]:.2f}',
+                                weight=ft.FontWeight.BOLD,
+                                color=GOLD
+                            )
+                        ],
+                        spacing=5
+                    )
+                )
+            )
+
+        dialog = ft.AlertDialog(
+            modal=True,
+            title=ft.Text(
+                f'Pedido #{order["id"]}',
+                color=BURGUNDY,
+                weight=ft.FontWeight.BOLD
+            ),
+            content=ft.Column(
+                controls=[
+                    ft.Text(f'Cliente: {order["customer_name"]}'),
+                    ft.Text(f'Teléfono: {order["customer_phone"]}'),
+                    ft.Text(f'Fecha de entrega: {order["delivery_date"]}'),
+                    ft.Divider(color=GOLD),
+                    ft.Text(
+                        "PRODUCTOS",
+                        weight=ft.FontWeight.BOLD,
+                        color=BURGUNDY
+                    ),
+                    *product_controls,
+                    ft.Divider(color=GOLD),
+                    ft.Text(f'Total: ${order["total"]:.2f}'),
+                    ft.Text(f'Abono: ${order["deposit"]:.2f}'),
+                    ft.Text(
+                        f'Saldo pendiente: ${order["balance"]:.2f}',
+                        weight=ft.FontWeight.BOLD,
+                        color=BURGUNDY
+                    ),
+                    ft.Text(f'Estado: {order["status"]}'),
+                    ft.Text(
+                        f'Observaciones: {order["notes"] or "Ninguna"}'
+                    ),
+                    ft.Text(
+                        "Condiciones aceptadas: "
+                        + ("Sí" if order["policy_accepted"] else "No")
+                    )
+                ],
+                tight=True,
+                scroll=ft.ScrollMode.AUTO,
+                width=420
+            ),
+            actions=[
+                ft.TextButton(
+                    "Cerrar",
+                    on_click=lambda e: page.pop_dialog()
+                )
+            ]
+        )
+
+        page.show_dialog(dialog)
+
+
+    # ======================================
+    # HISTORIAL DE PEDIDOS
+    # ======================================
+
+    def order_history_page():
+
+        orders = db.get_orders()
+
+        cards = []
+
+        if not orders:
+            return [
+                ft.Text(
+                    "Historial de pedidos",
+                    size=26,
+                    color=BURGUNDY,
+                    weight=ft.FontWeight.BOLD
+                ),
+                ft.Text(
+                    "Consulta los pedidos registrados y sus detalles.",
+                    color=GRAY
+                ),
+                ft.Text(
+                    "Todavía no hay pedidos registrados.",
+                    color=GRAY
+                )
+            ]
+
+        for order in orders:
+
+            cards.append(
+                ft.Container(
+                    col={"xs": 12, "md": 6},
+                    bgcolor=WHITE,
+                    padding=18,
+                    border_radius=15,
+                    content=ft.Column(
+                        controls=[
+                            ft.Text(
+                                f'Pedido #{order["id"]}',
+                                size=19,
+                                color=BURGUNDY,
+                                weight=ft.FontWeight.BOLD
+                            ),
+                            ft.Text(
+                                f'Cliente: {order["customer_name"]}'
+                            ),
+                            ft.Text(
+                                f'Entrega: {order["delivery_date"]}'
+                            ),
+                            ft.Text(
+                                f'Total: ${order["total"]:.2f}',
+                                color=GOLD,
+                                weight=ft.FontWeight.BOLD
+                            ),
+                            ft.Text(
+                                f'Abono: ${order["deposit"]:.2f}'
+                            ),
+                            ft.Text(
+                                f'Saldo: ${order["balance"]:.2f}'
+                            ),
+                            ft.Text(
+                                f'Estado: {order["status"]}'
+                            ),
+                            ft.OutlinedButton(
+                                "Ver detalles",
+                                icon=ft.Icons.VISIBILITY_OUTLINED,
+                                on_click=lambda e, o=order:
+                                    show_order_details(o)
+                            )
+                        ],
+                        spacing=8
+                    )
+                )
+            )
+
+        return [
+            ft.Text(
+                "Historial de pedidos",
+                size=26,
+                color=BURGUNDY,
+                weight=ft.FontWeight.BOLD
+            ),
+            ft.Text(
+                "Consulta los pedidos registrados y sus detalles.",
+                color=GRAY
+            ),
+            ft.ResponsiveRow(
+                controls=cards,
+                columns=12,
+                spacing=15,
+                run_spacing=15
+            )
+        ]
+
+
+    # ======================================
+    # SOBRE NOSOTROS
+    # ======================================
+
+    def about_page():
+
+        return [
+
+            ft.Text(
+                "Sobre nosotros",
+                size=26,
+                color=BURGUNDY,
+                weight=ft.FontWeight.BOLD
+            ),
+
+            ft.Container(
+                bgcolor=WHITE,
+                padding=25,
+                border_radius=18,
+                content=ft.Column(
+                    controls=[
+
                         ft.Text(
-                            "D'EVAN_LEGANCY nace de la creatividad "
-                            "y el amor por los detalles florales. "
-                            "Creamos arreglos artesanales para "
-                            "convertir momentos especiales "
-                            "en recuerdos inolvidables.",
-                            color=GRAY,
+                            "Nuestra historia",
+                            size=21,
+                            color=BURGUNDY,
+                            weight=ft.FontWeight.BOLD
+                        ),
+
+                        ft.Text(
+                            "D'EVAN_LEGANCY nace de la creatividad, "
+                            "la dedicación y el amor por los detalles "
+                            "florales. Creamos arreglos artesanales "
+                            "para acompañar momentos especiales.",
+                            color=GRAY
                         ),
 
                         ft.Divider(color=GOLD),
@@ -398,96 +913,109 @@ def main(page: ft.Page):
                         ft.Text(
                             "Nuestra misión",
                             size=19,
-                            weight=ft.FontWeight.BOLD,
                             color=BURGUNDY,
+                            weight=ft.FontWeight.BOLD
                         ),
+
                         ft.Text(
-                            "Ofrecer creaciones florales "
-                            "personalizadas con dedicación, "
-                            "creatividad y elegancia.",
-                            color=GRAY,
+                            "Ofrecer creaciones florales personalizadas "
+                            "con dedicación, creatividad y elegancia.",
+                            color=GRAY
                         ),
 
                         ft.Text(
                             "Nuestra visión",
                             size=19,
-                            weight=ft.FontWeight.BOLD,
                             color=BURGUNDY,
+                            weight=ft.FontWeight.BOLD
                         ),
+
                         ft.Text(
-                            "Ser una marca reconocida por "
-                            "sus detalles artesanales y "
-                            "la calidad de sus creaciones.",
-                            color=GRAY,
-                        ),
+                            "Convertirnos en una marca reconocida por "
+                            "la calidad y originalidad de nuestros "
+                            "detalles artesanales.",
+                            color=GRAY
+                        )
+
                     ],
-                    spacing=12,
-                ),
-            ),
+                    spacing=15
+                )
+            )
         ]
 
     # ======================================
-    # PAGINA DE CONTACTOS
+    # CONTACTOS
     # ======================================
 
     def contact_page():
 
         return [
+
             ft.Text(
                 "Contáctanos",
-                size=25,
-                weight=ft.FontWeight.BOLD,
+                size=26,
                 color=BURGUNDY,
+                weight=ft.FontWeight.BOLD
             ),
 
             ft.Container(
                 bgcolor=WHITE,
-                padding=22,
-                border_radius=12,
+                padding=25,
+                border_radius=18,
                 content=ft.Column(
                     controls=[
-                        ft.Text(
-                            "Estamos para atenderte",
-                            size=20,
-                            weight=ft.FontWeight.BOLD,
-                            color=DARK,
+
+                        ft.Icon(
+                            ft.Icons.MAIL_OUTLINE,
+                            size=40,
+                            color=GOLD
                         ),
 
                         ft.Text(
-                            "¿Deseas realizar un pedido "
-                            "o consultar nuestros productos?",
-                            color=GRAY,
+                            "Estamos para atenderte",
+                            size=21,
+                            color=BURGUNDY,
+                            weight=ft.FontWeight.BOLD
                         ),
+
+                        ft.Text(
+                            "¿Deseas realizar un pedido o conocer "
+                            "nuestras creaciones?",
+                            color=GRAY
+                        ),
+
+                        ft.Divider(color=GOLD),
 
                         ft.Text(
                             "D'EVAN_LEGANCY",
-                            size=18,
-                            weight=ft.FontWeight.BOLD,
                             color=BURGUNDY,
+                            size=18,
+                            weight=ft.FontWeight.BOLD
                         ),
 
                         ft.Text(
                             "Instagram: D'EVAN_LEGANCY",
-                            color=GRAY,
+                            color=GRAY
                         ),
 
                         ft.Text(
                             "WhatsApp: 6903-6215",
-                            color=GRAY,
+                            color=GRAY
                         ),
 
                         ft.Text(
                             "Ubicación: Panamá",
-                            color=GRAY,
-                        ),
+                            color=GRAY
+                        )
+
                     ],
-                    spacing=12,
-                ),
-            ),
+                    spacing=13
+                )
+            )
         ]
 
     # ======================================
-    # CAMBIAR DE PAGINA
+    # NAVEGACIÓN
     # ======================================
 
     def show_page(section):
@@ -503,6 +1031,9 @@ def main(page: ft.Page):
         elif section == "Agenda":
             content_area.controls.extend(agenda_page())
 
+        elif section == "Historial":
+            content_area.controls.extend(order_history_page())
+
         elif section == "Sobre nosotros":
             content_area.controls.extend(about_page())
 
@@ -511,9 +1042,8 @@ def main(page: ft.Page):
 
         page.update()
 
-
     # ======================================
-    # ENCABEZADO E IDENTIDAD VISUAL
+    # ENCABEZADO
     # ======================================
 
     header = ft.Container(
@@ -524,44 +1054,44 @@ def main(page: ft.Page):
             controls=[
                 ft.Container(
                     bgcolor=BURGUNDY,
-                    padding=12,
-                    border_radius=12,
+                    padding=13,
+                    border_radius=13,
                     content=ft.Icon(
                         ft.Icons.LOCAL_FLORIST,
                         color=WHITE,
-                        size=30,
-                    ),
+                        size=30
+                    )
                 ),
+
                 ft.Column(
                     controls=[
                         ft.Text(
                             "D'EVAN_LEGANCY",
-                            size=28,
-                            weight=ft.FontWeight.BOLD,
+                            size=26,
                             color=BURGUNDY,
+                            weight=ft.FontWeight.BOLD
                         ),
                         ft.Text(
                             "Flores que cuentan historias",
-                            size=14,
-                            color=GRAY,
+                            color=GRAY
                         ),
                         ft.Text(
                             "DETALLES QUE FLORECEN PARA SIEMPRE",
                             size=10,
                             color=GOLD,
-                            weight=ft.FontWeight.BOLD,
-                        ),
+                            weight=ft.FontWeight.BOLD
+                        )
                     ],
                     spacing=3,
-                    expand=True,
-                ),
+                    expand=True
+                )
             ],
-            spacing=15,
-        ),
+            spacing=15
+        )
     )
 
     # ======================================
-    # MENU DE NAVEGACION
+    # MENÚ
     # ======================================
 
     navigation = ft.Container(
@@ -570,72 +1100,58 @@ def main(page: ft.Page):
         border_radius=15,
         content=ft.Row(
             controls=[
-                ft.FilledButton(
+                ft.TextButton(
                     "Inicio",
                     icon=ft.Icons.HOME,
-                    bgcolor=BURGUNDY,
-                    color=WHITE,
-                    on_click=lambda e: show_page("Inicio"),
+                    on_click=lambda e: show_page("Inicio")
                 ),
-
-                ft.OutlinedButton(
+                ft.TextButton(
+                    "Historial",
+                    icon=ft.Icons.HISTORY,
+                    on_click=lambda e: show_page("Historial")
+                ),  
+                
+                ft.TextButton(
                     "Catálogo",
                     icon=ft.Icons.LOCAL_FLORIST,
-                    style=ft.ButtonStyle(
-                        color=BURGUNDY,
-                        side=ft.BorderSide(1, ROSE),
-                    ),
-                    on_click=lambda e: show_page("Catálogo"),
+                    on_click=lambda e: show_page("Catálogo")
                 ),
 
-                ft.OutlinedButton(
+                ft.TextButton(
                     "Agenda",
                     icon=ft.Icons.CALENDAR_MONTH,
-                    style=ft.ButtonStyle(
-                        color=BURGUNDY,
-                        side=ft.BorderSide(1, ROSE),
-                    ),
-                    on_click=lambda e: show_page("Agenda"),
+                    on_click=lambda e: show_page("Agenda")
                 ),
 
-                ft.OutlinedButton(
-                    "Sobre nosotros",
+                ft.TextButton(
+                    "Nosotros",
                     icon=ft.Icons.FAVORITE_BORDER,
-                    style=ft.ButtonStyle(
-                        color=BURGUNDY,
-                        side=ft.BorderSide(1, ROSE),
-                    ),
-                    on_click=lambda e: show_page("Sobre nosotros"),
+                    on_click=lambda e: show_page("Sobre nosotros")
                 ),
 
-                ft.OutlinedButton(
+                ft.TextButton(
                     "Contactos",
                     icon=ft.Icons.CONTACT_MAIL,
-                    style=ft.ButtonStyle(
-                        color=BURGUNDY,
-                        side=ft.BorderSide(1, ROSE),
-                    ),
-                    on_click=lambda e: show_page("Contactos"),
-                ),
+                    on_click=lambda e: show_page("Contactos")
+                )
             ],
-            spacing=8,
             wrap=True,
-        ),
+            spacing=8
+        )
     )
 
     # ======================================
-    # MOSTRAR APLICACION
+    # INICIAR APLICACIÓN
     # ======================================
 
     page.add(
         header,
         navigation,
         ft.Divider(color=GOLD),
-        content_area,
+        content_area
     )
 
     show_page("Inicio")
 
 
 ft.run(main)
-

@@ -58,7 +58,8 @@ def initialize_database():
                 notes TEXT DEFAULT '',
                 policy_accepted INTEGER NOT NULL DEFAULT 0,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (customer_id) REFERENCES customers(id)
+                FOREIGN KEY (customer_id)
+                    REFERENCES customers(id)
             )
         """)
 
@@ -69,8 +70,10 @@ def initialize_database():
                 product_id INTEGER NOT NULL,
                 quantity INTEGER NOT NULL DEFAULT 1,
                 unit_price REAL NOT NULL,
-                FOREIGN KEY (order_id) REFERENCES orders(id),
-                FOREIGN KEY (product_id) REFERENCES products(id)
+                FOREIGN KEY (order_id)
+                    REFERENCES orders(id),
+                FOREIGN KEY (product_id)
+                    REFERENCES products(id)
             )
         """)
 
@@ -95,27 +98,39 @@ def add_product(name, description, price, stock, image=""):
 def get_products():
     with get_connection() as conn:
         return conn.execute("""
-            SELECT * FROM products
+            SELECT *
+            FROM products
             WHERE active = 1
             ORDER BY id DESC
         """).fetchall()
 
 
-def delete_product(product_id):
-    with get_connection() as conn:
-        conn.execute("""
-            UPDATE products SET active = 0
-            WHERE id = ?
-        """, (product_id,))
-
-def update_product(product_id, name, description, price, stock, image=""):
+def update_product(
+    product_id, name, description, price, stock, image=""
+):
     with get_connection() as conn:
         conn.execute("""
             UPDATE products
-            SET name = ?, description = ?, price = ?,
-                stock = ?, image = ?
+            SET name = ?,
+                description = ?,
+                price = ?,
+                stock = ?,
+                image = ?
             WHERE id = ?
-        """, (name, description, price, stock, image, product_id))
+        """, (
+            name, description, price,
+            stock, image, product_id
+        ))
+
+
+def delete_product(product_id):
+    with get_connection() as conn:
+        conn.execute("""
+            UPDATE products
+            SET active = 0
+            WHERE id = ?
+        """, (product_id,))
+
 
 # =====================================
 # CLIENTES
@@ -124,7 +139,8 @@ def update_product(product_id, name, description, price, stock, image=""):
 def add_customer(name, phone, email=""):
     with get_connection() as conn:
         cursor = conn.execute("""
-            INSERT INTO customers (name, phone, email)
+            INSERT INTO customers
+            (name, phone, email)
             VALUES (?, ?, ?)
         """, (name, phone, email))
 
@@ -134,7 +150,9 @@ def add_customer(name, phone, email=""):
 def get_customers():
     with get_connection() as conn:
         return conn.execute("""
-            SELECT * FROM customers ORDER BY id DESC
+            SELECT *
+            FROM customers
+            ORDER BY id DESC
         """).fetchall()
 
 
@@ -142,22 +160,46 @@ def get_customers():
 # PEDIDOS
 # =====================================
 
-def create_order(customer_id, delivery_date, items,
-                 deposit=0, notes="", policy_accepted=False):
+def create_order(
+    customer_id,
+    delivery_date,
+    items,
+    deposit=0,
+    notes="",
+    policy_accepted=False
+):
+
+    if not items:
+        raise ValueError("El pedido debe tener productos.")
 
     total = sum(
         float(item["price"]) * int(item["quantity"])
         for item in items
     )
 
+    if any(int(item["quantity"]) <= 0 for item in items):
+        raise ValueError("La cantidad debe ser mayor que cero.")
+
+    if total <= 0:
+        raise ValueError("El total debe ser mayor que cero.")
+
     if deposit < 0 or deposit > total:
-        raise ValueError("El anticipo no puede superar el total.")
+        raise ValueError(
+            "El anticipo no puede superar el total."
+        )
 
     with get_connection() as conn:
+
         cursor = conn.execute("""
             INSERT INTO orders
-            (customer_id, delivery_date, total, deposit,
-             notes, policy_accepted)
+            (
+                customer_id,
+                delivery_date,
+                total,
+                deposit,
+                notes,
+                policy_accepted
+            )
             VALUES (?, ?, ?, ?, ?, ?)
         """, (
             customer_id,
@@ -173,7 +215,12 @@ def create_order(customer_id, delivery_date, items,
         for item in items:
             conn.execute("""
                 INSERT INTO order_items
-                (order_id, product_id, quantity, unit_price)
+                (
+                    order_id,
+                    product_id,
+                    quantity,
+                    unit_price
+                )
                 VALUES (?, ?, ?, ?)
             """, (
                 order_id,
@@ -185,6 +232,10 @@ def create_order(customer_id, delivery_date, items,
         return order_id
 
 
+# =====================================
+# CONSULTAR PEDIDOS
+# =====================================
+
 def get_orders():
     with get_connection() as conn:
         return conn.execute("""
@@ -192,25 +243,62 @@ def get_orders():
                 orders.*,
                 customers.name AS customer_name,
                 customers.phone AS customer_phone,
+                customers.email AS customer_email,
                 (orders.total - orders.deposit) AS balance
             FROM orders
-            JOIN customers ON orders.customer_id = customers.id
+            JOIN customers
+                ON orders.customer_id = customers.id
             ORDER BY orders.id DESC
         """).fetchall()
 
 
+# =====================================
+# DETALLES DE LOS PEDIDOS
+# =====================================
+
+def get_order_items(order_id):
+    with get_connection() as conn:
+        return conn.execute("""
+            SELECT
+                order_items.quantity,
+                order_items.unit_price,
+                products.name AS product_name,
+                (
+                    order_items.quantity *
+                    order_items.unit_price
+                ) AS subtotal
+            FROM order_items
+            JOIN products
+                ON order_items.product_id = products.id
+            WHERE order_items.order_id = ?
+        """, (order_id,)).fetchall()
+
+
+# =====================================
+# ACTUALIZAR ESTADO DEL PEDIDO
+# =====================================
+
 def update_order_status(order_id, status):
     with get_connection() as conn:
         conn.execute("""
-            UPDATE orders SET status = ?
+            UPDATE orders
+            SET status = ?
             WHERE id = ?
         """, (status, order_id))
 
 
+# =====================================
+# ACTUALIZAR ABONOS
+# =====================================
+
 def update_order_deposit(order_id, deposit):
+
     with get_connection() as conn:
+
         order = conn.execute("""
-            SELECT total FROM orders WHERE id = ?
+            SELECT total
+            FROM orders
+            WHERE id = ?
         """, (order_id,)).fetchone()
 
         if order is None:
@@ -220,31 +308,39 @@ def update_order_deposit(order_id, deposit):
             raise ValueError("Anticipo inválido.")
 
         conn.execute("""
-            UPDATE orders SET deposit = ?
+            UPDATE orders
+            SET deposit = ?
             WHERE id = ?
         """, (deposit, order_id))
 
 
 # =====================================
-# ESTADISTICAS
+# ESTADISTICAS DEL NEGOCIO
 # =====================================
 
 def get_statistics():
+
     with get_connection() as conn:
+
         products = conn.execute("""
-            SELECT COUNT(*) FROM products WHERE active = 1
+            SELECT COUNT(*)
+            FROM products
+            WHERE active = 1
         """).fetchone()[0]
 
         orders = conn.execute("""
-            SELECT COUNT(*) FROM orders
+            SELECT COUNT(*)
+            FROM orders
         """).fetchone()[0]
 
         revenue = conn.execute("""
-            SELECT COALESCE(SUM(deposit), 0) FROM orders
+            SELECT COALESCE(SUM(deposit), 0)
+            FROM orders
         """).fetchone()[0]
 
         pending = conn.execute("""
-            SELECT COUNT(*) FROM orders
+            SELECT COUNT(*)
+            FROM orders
             WHERE status = 'Pendiente'
         """).fetchone()[0]
 
