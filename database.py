@@ -101,10 +101,10 @@ def initialize_database():
             """)
 
     ensure_payment_table()
+    ensure_public_requests_table()
 
     print("Base de datos inicializada correctamente.")
     print("BASE DE DATOS CORRECTA")
-
 
 # =====================================
 # PRODUCTOS
@@ -813,3 +813,137 @@ def get_monthly_income():
             GROUP BY strftime('%Y-%m', payment_date)
             ORDER BY month ASC
         """).fetchall()
+
+
+# =====================================
+# SOLICITUDES DE PEDIDOS PUBLICOS
+# =====================================
+
+import json
+
+
+def ensure_public_requests_table():
+    with get_connection() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS public_requests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                customer_name TEXT NOT NULL,
+                phone TEXT NOT NULL,
+                email TEXT DEFAULT '',
+                delivery_date TEXT,
+                items TEXT NOT NULL,
+                notes TEXT DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'Pendiente',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+
+# =====================================
+# CREAR SOLICITUD PUBLICA
+# =====================================
+
+def create_public_request(
+    customer_name,
+    phone,
+    email="",
+    delivery_date=None,
+    items=None,
+    notes=""
+):
+    customer_name = (customer_name or "").strip()
+    phone = (phone or "").strip()
+    email = (email or "").strip()
+    notes = (notes or "").strip()
+
+    if not customer_name:
+        raise ValueError("El nombre del cliente es obligatorio.")
+
+    if not phone:
+        raise ValueError("El teléfono es obligatorio.")
+
+    if not isinstance(items, list) or not items:
+        raise ValueError(
+            "Debes seleccionar al menos un producto."
+        )
+
+    items_json = json.dumps(
+        items,
+        ensure_ascii=False
+    )
+
+    with get_connection() as conn:
+        cursor = conn.execute("""
+            INSERT INTO public_requests (
+                customer_name,
+                phone,
+                email,
+                delivery_date,
+                items,
+                notes
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (
+            customer_name,
+            phone,
+            email,
+            delivery_date,
+            items_json,
+            notes
+        ))
+
+        return cursor.lastrowid
+
+
+# =====================================
+# CONSULTAR SOLICITUDES PUBLICAS
+# =====================================
+
+def get_public_requests():
+    with get_connection() as conn:
+        return conn.execute("""
+            SELECT *
+            FROM public_requests
+            ORDER BY id DESC
+        """).fetchall()
+
+
+# =====================================
+# CONSULTAR UNA SOLICITUD
+# =====================================
+
+def get_public_request_by_id(request_id):
+    with get_connection() as conn:
+        return conn.execute("""
+            SELECT *
+            FROM public_requests
+            WHERE id = ?
+        """, (request_id,)).fetchone()
+
+
+# =====================================
+# CAMBIAR ESTADO DE SOLICITUD
+# =====================================
+
+def update_public_request_status(request_id, status):
+
+    valid_statuses = [
+        "Pendiente",
+        "Revisando",
+        "Aceptada",
+        "Rechazada"
+    ]
+
+    if status not in valid_statuses:
+        raise ValueError(
+            "El estado de la solicitud no es válido."
+        )
+
+    with get_connection() as conn:
+        cursor = conn.execute("""
+            UPDATE public_requests
+            SET status = ?
+            WHERE id = ?
+        """, (status, request_id))
+
+        return cursor.rowcount > 0
